@@ -2,29 +2,25 @@
 
 A clean, modern hospital appointment web application with separate **Patient** and **Admin** logins, role-based authorization, specialist directory, and appointment management.
 
-## Credentials
+## Stack
 
-- **Admin Login:**
-  - **Username:** `admin12`
-  - **Password:** `admin@123`
-- **Demo Patient Login:**
-  - **Email:** `tan@carepulse.com`
-  - **Password:** `patient123`
-  - *(Or register a new patient account via `/register`)*
+React + Vite frontend, Express API (`/api`), MongoDB database.
 
-## Run Locally
+## Environment variables
+
+`MONGODB_URI`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (see `.env.example`).
+
+Demo patient: `tan@carepulse.com` / `patient123`
+
+## Run locally
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env   # then fill it in
+npm run server         # terminal 1
+npm run dev            # terminal 2
 ```
 
-Open `http://localhost:5173`.
+## Deploy
 
-## Easy Deployment
-
-This app builds to static files (`dist/`) with SPA routing configs included (`vercel.json` and `public/_redirects`):
-
-- **Vercel:** Push to GitHub and import into Vercel (or run `npx vercel --prod`).
-- **Netlify:** Run `npm run build` and drag-and-drop the `dist/` folder into Netlify Drop, or connect your Git repo (build command: `npm run build`, publish directory: `dist`).
-- **Cloudflare Pages:** Build command `npm run build`, output directory `dist`.
+Import the repo into Vercel, add the four environment variables, and deploy.

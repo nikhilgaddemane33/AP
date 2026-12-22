@@ -26,6 +26,7 @@ export default function DoctorsPage({
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
   const [reason, setReason] = useState('');
   const [bookingSuccess, setBookingSuccess] = useState('');
+  const [bookingError, setBookingError] = useState('');
 
   const specialties = useMemo(() => {
     const set = new Set(doctors.map((d) => d.specialty));
@@ -61,22 +62,28 @@ export default function DoctorsPage({
       return;
     }
     setBookingSuccess('');
+    setBookingError('');
     setReason('');
     setBookingDoctor(doctor);
   };
 
-  const handleConfirmBooking = (e) => {
+  const handleConfirmBooking = async (e) => {
     e.preventDefault();
     if (!bookingDoctor) return;
-    onBookAppointment({
-      doctor: bookingDoctor,
-      date,
-      timeSlot,
-      reason: reason.trim() || 'General consultation',
-    });
-    setBookingSuccess(
-      `Appointment booked with ${bookingDoctor.name} on ${date} at ${timeSlot}!`
-    );
+    setBookingError('');
+    try {
+      await onBookAppointment({
+        doctor: bookingDoctor,
+        date,
+        timeSlot,
+        reason: reason.trim() || 'General consultation',
+      });
+      setBookingSuccess(
+        `Appointment booked with ${bookingDoctor.name} on ${date} at ${timeSlot}!`
+      );
+    } catch (err) {
+      setBookingError(err.message);
+    }
   };
 
   return (
@@ -282,6 +289,7 @@ export default function DoctorsPage({
               </div>
             ) : (
               <form onSubmit={handleConfirmBooking}>
+                {bookingError && <div className="form-error">{bookingError}</div>}
                 <div className="form-group">
                   <label className="form-label" htmlFor="book-date">
                     Preferred Date

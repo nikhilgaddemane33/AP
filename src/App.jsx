@@ -6,25 +6,33 @@ import RegisterPage from './pages/RegisterPage';
 import DoctorsPage from './pages/DoctorsPage';
 import PatientAppointmentsPage from './pages/PatientAppointmentsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
-import {
-  getAppointments,
-  getDoctors,
-  getPatients,
-  getSession,
-  saveAppointments,
-  saveDoctors,
-  savePatients,
-  saveSession,
-} from './data/store';
+import { api, getSession, saveSession } from './api/client';
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState(
     () => window.location.pathname || '/'
   );
-  const [doctors, setDoctors] = useState(() => getDoctors());
-  const [patients, setPatients] = useState(() => getPatients());
-  const [appointments, setAppointments] = useState(() => getAppointments());
-  const [session, setSession] = useState(() => getSession());
+  const [doctors, setDoctors] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [session, setSession] = useState(() => getSession()?.user ?? null);
+  const [error, setError] = useState('');
+
+  const showError = (err) => {
+    if (err.status === 401) {
+      setSession(null);
+      saveSession(null);
+    }
+    setError(err.message);
+  };
+
+  useEffect(() => {
+    api('/doctors').then(setDoctors).catch(showError);
+  }, []);
+
+  useEffect(() => {
+    setAppointments([]);
+    if (session) api('/appointments').then(setAppointments).catch(showError);
+  }, [session, currentPath]);
 
   useEffect(() => {
     const onPopState = () => setCurrentPath(window.location.pathname || '/');
@@ -40,9 +48,18 @@ export default function App() {
     }
   };
 
-  const handleLogin = (newSession) => {
-    setSession(newSession);
-    saveSession(newSession);
+  const startSession = ({ token, user }) => {
+    saveSession({ token, user });
+    setSession(user);
+    setError('');
+  };
+
+  const handleLogin = async (role, identifier, password) => {
+    startSession(await api('/auth/login', 'POST', { role, identifier, password }));
+  };
+
+  const handleRegister = async (patientData) => {
+    startSession(await api('/auth/register', 'POST', patientData));
   };
 
   const handleLogout = () => {
@@ -51,66 +68,44 @@ export default function App() {
     navigate('/login');
   };
 
-  const handleRegister = (patientData) => {
-    const newPatient = {
-      id: `pat-${Date.now()}`,
-      ...patientData,
-    };
-    const updated = [...patients, newPatient];
-    setPatients(updated);
-    savePatients(updated);
-    handleLogin({
-      id: newPatient.id,
-      name: newPatient.name,
-      email: newPatient.email,
-      role: 'PATIENT',
-    });
-  };
-
-  const handleBookAppointment = ({ doctor, date, timeSlot, reason }) => {
-    if (!session || session.role !== 'PATIENT') return;
-    const newApt = {
-      id: `apt-${Date.now()}`,
-      patientId: session.id,
-      patientName: session.name,
-      patientEmail: session.email,
+  const handleBookAppointment = async ({ doctor, date, timeSlot, reason }) => {
+    const created = await api('/appointments', 'POST', {
       doctorId: doctor.id,
-      doctorName: doctor.name,
-      specialty: doctor.specialty,
-      fee: doctor.fee,
       date,
       timeSlot,
       reason,
-      status: 'Pending',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newApt, ...appointments];
-    setAppointments(updated);
-    saveAppointments(updated);
+    });
+    setAppointments((list) => [created, ...list]);
   };
 
-  const handleUpdateAppointmentStatus = (aptId, status) => {
-    const updated = appointments.map((apt) =>
-      apt.id === aptId ? { ...apt, status } : apt
-    );
-    setAppointments(updated);
-    saveAppointments(updated);
+  const handleUpdateAppointmentStatus = async (id, status) => {
+    try {
+      const updated = await api(`/appointments/${id}`, 'PATCH', { status });
+      setAppointments((list) => list.map((a) => (a.id === id ? updated : a)));
+      setError('');
+    } catch (err) {
+      showError(err);
+    }
   };
 
-  const handleAddDoctor = (docData) => {
-    const newDoc = {
-      id: `doc-${Date.now()}`,
-      ...docData,
-    };
-    const updated = [...doctors, newDoc];
-    setDoctors(updated);
-    saveDoctors(updated);
+  const handleAddDoctor = async (docData) => {
+    try {
+      const created = await api('/doctors', 'POST', docData);
+      setDoctors((list) => [...list, created]);
+      setError('');
+    } catch (err) {
+      showError(err);
+    }
   };
 
-  const handleDeleteDoctor = (docId) => {
-    const updated = doctors.filter((d) => d.id !== docId);
-    setDoctors(updated);
-    saveDoctors(updated);
+  const handleDeleteDoctor = async (id) => {
+    try {
+      await api(`/doctors/${id}`, 'DELETE');
+      setDoctors((list) => list.filter((d) => d.id !== id));
+      setError('');
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const renderPage = () => {
@@ -127,7 +122,6 @@ export default function App() {
         return (
           <LoginPage
             navigate={navigate}
-            patients={patients}
             onLogin={handleLogin}
           />
         );
@@ -135,7 +129,6 @@ export default function App() {
         return (
           <RegisterPage
             navigate={navigate}
-            patients={patients}
             onRegister={handleRegister}
           />
         );
@@ -188,7 +181,10 @@ export default function App() {
         session={session}
         onLogout={handleLogout}
       />
-      <main className="main-content">{renderPage()}</main>
+      <main className="main-content">
+        {error && <div className="form-error">{error}</div>}
+        {renderPage()}
+      </main>
       <footer className="footer">
         CarePulse Hospital Appointment Management System © 2026
       </footer>

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 
-export default function RegisterPage({ navigate, patients, onRegister }) {
+export default function RegisterPage({ navigate, onRegister }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -21,21 +21,17 @@ export default function RegisterPage({ navigate, patients, onRegister }) {
       return;
     }
 
-    const exists = patients.some(
-      (p) => p.email.toLowerCase() === email.trim().toLowerCase()
-    );
-    if (exists) {
-      setError('An account with this email already exists.');
-      return;
+    try {
+      await onRegister({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+      });
+      navigate('/doctors');
+    } catch (err) {
+      setError(err.message);
     }
-
-    onRegister({
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim() || 'Not provided',
-      password,
-    });
-    navigate('/doctors');
   };
 
   return (

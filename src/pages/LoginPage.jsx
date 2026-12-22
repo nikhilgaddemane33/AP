@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, User } from 'lucide-react';
-import { ADMIN_CREDENTIALS } from '../data/store';
 
-export default function LoginPage({ navigate, patients, onLogin }) {
+export default function LoginPage({ navigate, onLogin }) {
   const [loginMode, setLoginMode] = useState('PATIENT'); // 'PATIENT' | 'ADMIN'
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -15,7 +14,7 @@ export default function LoginPage({ navigate, patients, onLogin }) {
     setError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -25,44 +24,12 @@ export default function LoginPage({ navigate, patients, onLogin }) {
       return;
     }
 
-    if (loginMode === 'ADMIN') {
-      if (
-        identifier === ADMIN_CREDENTIALS.username &&
-        password === ADMIN_CREDENTIALS.password
-      ) {
-        onLogin({
-          id: 'admin-1',
-          name: 'admin12',
-          username: 'admin12',
-          role: 'ADMIN',
-        });
-        navigate('/admin');
-      } else {
-        setError('Invalid administrator username or password.');
-      }
-      return;
+    try {
+      await onLogin(loginMode, identifier, password);
+      navigate(loginMode === 'ADMIN' ? '/admin' : '/doctors');
+    } catch (err) {
+      setError(err.message);
     }
-
-    // Patient login (supports email or registered name)
-    const matched = patients.find(
-      (p) =>
-        (p.email.toLowerCase() === identifier.toLowerCase() ||
-          p.name.toLowerCase() === identifier.toLowerCase()) &&
-        p.password === password
-    );
-
-    if (!matched) {
-      setError('Invalid patient email/username or password.');
-      return;
-    }
-
-    onLogin({
-      id: matched.id,
-      name: matched.name,
-      email: matched.email,
-      role: 'PATIENT',
-    });
-    navigate('/doctors');
   };
 
   return (
